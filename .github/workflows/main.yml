@@ -1,149 +1,149 @@
 name: CI
 
 on:
-push:
-branches: [main]
-pull_request:
-branches: [main]
-workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 env:
-CHECK_LABEL: training
+  CHECK_LABEL: training
 
 jobs:
-lint:
-runs-on: ubuntu-26.04
-steps:
-- name: Checkout
-uses: actions/checkout@v7
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: Mise
-    uses: jdx/mise-action@v5
-    with:
-      install: true
+      - name: Mise
+        uses: jdx/mise-action@v2
+        with:
+          install: true
 
-  - name: Setup
-    run: mise run setup
+      - name: Setup
+        run: mise run setup
 
-  - name: Lint
-    run: mise run lint
-test:
-runs-on: ubuntu-26.04
-steps:
-- uses: actions/checkout@v7
-
-  - uses: jdx/mise-action@v5
-    with:
-      install: true
-
-  - name: Show workflow values
-    run: |
-      printf '%s\n' "$CHECK_LABEL"
-      printf '%s\n' "$GITHUB_WORKFLOW"
-
-  - name: Show step value
-    env:
-      CHECK_LABEL: local-step
-    run: printf '%s\n' "$CHECK_LABEL"
-
-  - name: Show workflow value again
-    run: printf '%s\n' "$CHECK_LABEL"
-
-  - name: Show run information
-    env:
-      LABEL: ${{ vars.CI_LABEL || 'training' }}
-      EVENT_NAME: ${{ github.event_name }}
-      WORKFLOW_NAME: ${{ github.workflow }}
-    run: |
-      printf '%s\n' "$LABEL"
-      printf '%s\n' "$EVENT_NAME"
-      printf '%s\n' "$WORKFLOW_NAME"
-
-  - name: Manual run information
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    run: echo 'This step was requested manually'
-
-  - name: Setup
-    run: mise run setup
-
-  - name: Test
-    run: mise run test
-
-  - name: Explain failure
-    if: ${{ failure() }}
-    run: echo 'A check failed. Open the first failed step and inspect its log.'
-parallel-demo:
-runs-on: ubuntu-26.04
-steps:
-- uses: actions/checkout@v7
-
-  - uses: jdx/mise-action@v5
-    with:
-      install: true
-
-  - name: Setup
-    run: mise run setup
-
-  - parallel:
       - name: Lint
         run: mise run lint
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+
+      - name: Show workflow values
+        run: |
+          printf '%s\n' "$CHECK_LABEL"
+          printf '%s\n' "$GITHUB_WORKFLOW"
+
+      - name: Show step value
+        env:
+          CHECK_LABEL: local-step
+        run: printf '%s\n' "$CHECK_LABEL"
+
+      - name: Show workflow value again
+        run: printf '%s\n' "$CHECK_LABEL"
+
+      - name: Show run information
+        env:
+          LABEL: ${{ vars.CI_LABEL || 'training' }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+        run: |
+          printf '%s\n' "$LABEL"
+          printf '%s\n' "$EVENT_NAME"
+          printf '%s\n' "$WORKFLOW_NAME"
+
+      - name: Manual run information
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: echo 'This step was requested manually'
+
+      - name: Setup
+        run: mise run setup
+
       - name: Test
         run: mise run test
 
-  - name: Checks completed
-    run: echo "Both checks passed"
-background-demo:
-runs-on: ubuntu-26.04
-steps:
-- uses: actions/checkout@v7
+      - name: Explain failure
+        if: ${{ failure() }}
+        run: echo 'A check failed. Open the first failed step and inspect its log.'
 
-  - uses: jdx/mise-action@v5
-    with:
-      install: true
+  parallel-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-  - name: Setup
-    run: mise run setup
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
 
-  - name: Start tests
-    id: tests
-    background: true
-    run: mise run test
+      - name: Setup
+        run: mise run setup
 
-  - name: Lint
-    run: mise run lint
+      - name: Lint
+        run: mise run lint
 
-  - name: Wait for tests
-    wait: tests
-server-demo:
-runs-on: ubuntu-26.04
-steps:
-- uses: actions/checkout@v7
+      - name: Test
+        run: mise run test
 
-  - uses: jdx/mise-action@v5
-    with:
-      install: true
+      - name: Checks completed
+        run: echo "Both checks passed"
 
-  - name: Start demo server
-    id: server
-    background: true
-    run: mise run serve-demo
+  background-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-  - name: Wait for readiness
-    run: curl --fail --retry 60 --retry-connrefused --retry-delay 1 --max-time 2 --retry-max-time 120 http://127.0.0.1:3000
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
 
-  - name: Check response
-    run: test "$(curl --fail --silent http://127.0.0.1:3000)" = ready
+      - name: Setup
+        run: mise run setup
 
-  - name: Stop demo server
-    if: ${{ always() }}
-    run: |
-      if [ -f /tmp/demo-server.pid ]; then
-        kill "$(cat /tmp/demo-server.pid)" || true
-      fi
-verify:
-name: CI result
-needs: [lint, test, parallel-demo, background-demo, server-demo]
-runs-on: ubuntu-26.04
-steps:
-- name: All checks passed
-run: echo "All checks passed"
+      - name: Run tests and lint
+        run: |
+          mise run test &
+          TEST_PID=$!
+          mise run lint
+          wait $TEST_PID
+
+  server-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+
+      - name: Start demo server
+        run: mise run serve-demo &
+
+      - name: Wait for readiness
+        run: curl --fail --retry 60 --retry-connrefused --retry-delay 1 --max-time 2 --retry-max-time 120 http://127.0.0.1:3000
+
+      - name: Check response
+        run: test "$(curl --fail --silent http://127.0.0.1:3000)" = ready
+
+      - name: Stop demo server
+        if: ${{ always() }}
+        run: |
+          if [ -f /tmp/demo-server.pid ]; then
+            kill "$(cat /tmp/demo-server.pid)" || true
+          fi
+
+  verify:
+    name: CI result
+    needs: [lint, test, parallel-demo, background-demo, server-demo]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All checks passed
+        run: echo "All checks passed"
+"
