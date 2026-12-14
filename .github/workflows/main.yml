@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
 
       - name: Mise
-        uses: jdx/mise-action@v2
+        uses: jdx/mise-action@v2.4.4
         with:
           install: true
 
@@ -33,10 +33,16 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    outputs:
+      report-name: ${{ steps.report-meta.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Define report name
+        id: report-meta
+        run: echo 'name=test-report' >> "$GITHUB_OUTPUT"
 
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@v4.4.0
+
+      - uses: jdx/mise-action@v2.4.4
         with:
           install: true
 
@@ -84,16 +90,38 @@ jobs:
       - name: Test
         run: mise run test
 
+      - name: Save test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ${{ steps.report-meta.outputs.name }}
+          path: reports/test-results.xml
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Explain failure
         if: ${{ failure() }}
         run: echo 'A check failed. Open the first failed step and inspect its log.'
 
+  inspect-report:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: ${{ needs.test.outputs.report-name }}
+          path: received-report
+
+      - name: Check downloaded report
+        run: test -s received-report/test-results.xml
+
   parallel-demo:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v2.4.4
         with:
           install: true
 
@@ -112,9 +140,9 @@ jobs:
   background-demo:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v2.4.4
         with:
           install: true
 
@@ -131,9 +159,9 @@ jobs:
   server-demo:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v2.4.4
         with:
           install: true
 
@@ -155,7 +183,7 @@ jobs:
 
   verify:
     name: CI result
-    needs: [lint, test, parallel-demo, background-demo, server-demo]
+    needs: [lint, test, inspect-report, parallel-demo, background-demo, server-demo]
     runs-on: ubuntu-latest
     steps:
       - name: All checks passed
