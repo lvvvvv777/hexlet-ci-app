@@ -36,13 +36,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
         include:
           - os: ubuntu-24.04
             label: baseline
           - os: ubuntu-26.04
             label: current
+
     steps:
       - uses: actions/checkout@v4.4.0
 
