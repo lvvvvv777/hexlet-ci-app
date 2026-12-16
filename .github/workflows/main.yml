@@ -36,12 +36,11 @@ jobs:
       - name: Lint
         run: mise run lint
 
-   test:
+  test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    cache-mode: none
-   strategy:
+    strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
