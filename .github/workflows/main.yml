@@ -13,9 +13,14 @@ permissions:
 env:
   CHECK_LABEL: training
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4.4.0
@@ -34,6 +39,7 @@ jobs:
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -89,8 +95,25 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$PR_TITLE"
 
+      - name: Locate pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4.2.3
+        id: dependencies
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Setup
         run: mise run setup
+
+      - name: Show cache result
+        env:
+          CACHE_HIT: ${{ steps.dependencies.outputs.cache-hit }}
+        run: printf 'Exact cache hit = %s\n' "$CACHE_HIT"
 
       - name: Test (${{ matrix.label }})
         run: mise run test
@@ -112,6 +135,7 @@ jobs:
     needs: test
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@v4.3.0
         with:
@@ -125,6 +149,7 @@ jobs:
 
   parallel-demo:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4.4.0
 
@@ -146,6 +171,7 @@ jobs:
 
   background-demo:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4.4.0
 
@@ -165,6 +191,7 @@ jobs:
 
   server-demo:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4.4.0
 
@@ -192,6 +219,7 @@ jobs:
     name: CI result
     needs: [lint, test, inspect-report, parallel-demo, background-demo, server-demo]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: All checks passed
         run: echo "All checks passed"
